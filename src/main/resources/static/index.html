@@ -9,6 +9,18 @@ article{border-top:1px solid #becfc5;padding:20px 0}h1{font:normal clamp(36px,7v
 button,a,input{padding:10px 14px;border-radius:6px;border:1px solid #185746;font:inherit;color:inherit}
 button,a{background:#185746;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #notice{color:#99451c}details{padding:16px;background:#e6eee6}h2{font:normal 30px Georgia}
+body{max-width:1060px;margin:0 auto;padding:0 5% 5%;font-family:system-ui,sans-serif}
+header{padding:22px 0;border-bottom:1px solid #cdd6cc}
+header a{font-size:14px}h1{margin:42px 0 24px;letter-spacing:-.05em}
+form{justify-content:start}input{background:white;max-width:90%;box-sizing:border-box}
+#events{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+#events article{background:#fff;border:1px solid #d3dfd5;border-radius:16px;padding:22px;display:grid;gap:10px}
+#events article:nth-child(even){background:#e0eee5}
+h3{font:normal 30px Georgia;margin:0}small{font-weight:650;letter-spacing:.05em;color:#336951}
+button:hover,a:hover{background:#0d382e}button:disabled{opacity:.55}summary{cursor:pointer}
+#notice{min-height:1.5em;margin:10px 0}#mine{margin-bottom:30px}#mine article{gap:14px}
+footer{border-top:1px solid #cad5cc;padding:24px 0;margin-top:36px}
+footer a{background:none;color:#155446;padding:0;border:none}footer a:hover{background:none}
 </style>
 <header><strong>Campus / Workshop desk</strong><a href="/login" id="login">Sign in</a></header>
 <h1>Find your workshop</h1>
@@ -18,6 +30,7 @@ button,a{background:#185746;color:white;cursor:pointer}pre{white-space:pre-wrap;
 <details id="admin" hidden><summary>Organizer desk</summary>
 <p>Upload a catalogue-v1.json export.</p><input type="file" id="file"><button id="upload">Import</button>
 <button id="history">Delivery history</button><pre id="log"></pre></details>
+<footer><a href="/swagger-ui/index.html">Explore the API</a></footer>
 <script>
 const el=id=>document.getElementById(id);
 let session;
@@ -29,7 +42,13 @@ async function api(path,method="GET",body,headers={}) {
 }
 function row(parent,label,action,handler){
   const item=document.createElement("article");
-  item.textContent=label;
+  if(Array.isArray(label)){
+    label.forEach((value,i)=>{
+      const line=document.createElement(["small","h3","span","strong"][i]);
+      line.textContent=value;
+      item.append(line);
+    });
+  } else item.textContent=label;
   if(action){
     const button=document.createElement("button");
     button.textContent=action;
@@ -46,7 +65,7 @@ async function refresh(){
   const data=await api("/api/v1/workshops?size=100&clubCode="+encodeURIComponent(el("club").value.trim().toUpperCase()));
   el("events").textContent=data.items.length?"":"No matching workshops.";
   for(const w of data.items){
-    row("events",w.club+" / "+w.title+" · "+new Date(w.starts_at).toLocaleString()+" · "+w.remaining+" seats",session&&w.remaining?"Reserve":null,async()=>{
+    row("events",[w.club+" / "+w.code,w.title,new Date(w.starts_at).toLocaleString(),w.remaining+" of "+w.capacity+" seats left"],session&&w.remaining?"Reserve":null,async()=>{
       if(!keys.has(w.id)) keys.set(w.id,crypto.randomUUID());
       const result=await api("/api/v1/workshops/"+w.id+"/bookings","POST",null,{"Idempotency-Key":keys.get(w.id)});
       keys.delete(w.id);
@@ -54,8 +73,9 @@ async function refresh(){
     });
   }
   if(session){
-    el("mine").textContent="";
-    for(const b of await api("/api/v1/me/bookings"))
+    const bookings=await api("/api/v1/me/bookings");
+    el("mine").textContent=bookings.length?"":"Your reservations will appear here.";
+    for(const b of bookings)
       row("mine","#"+b.id+" · Workshop "+b.workshop+(b.active?" · Active":" · Cancelled"),b.active?"Cancel":null,()=>api("/api/v1/bookings/"+b.id,"DELETE"));
   }
 }
