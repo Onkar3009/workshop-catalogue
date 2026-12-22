@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenLab · Campus workshops</title><style>
+:root{--ink:#152b32;--teal:#085d57}
+body{max-width:1080px;margin:auto;padding:0 5% 3rem;background:#faf9f5;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header,form,article,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid #cad6d3}header strong{letter-spacing:-.03em;font-size:20px}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.04em;line-height:1.1}
+h1{font-size:clamp(42px,6vw,76px);margin:42px 0 22px}h2{font-size:36px;margin:36px 0 16px}h3{font-size:32px;margin:0}
+form{justify-content:start}button,input,header a{font:inherit;border:1px solid #aabdb9;border-radius:8px;padding:11px 17px;max-width:100%;box-sizing:border-box}button,header a{cursor:pointer;color:white;background:var(--teal);border-color:var(--teal);font-weight:600;text-decoration:none}
+button:hover,header a:hover{background:#17393c}button:disabled{opacity:.55}a{color:var(--teal)}
+#events{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:18px}
+article{padding:16px 0;border-top:1px solid #cad6d3}
+#events article{display:grid;gap:13px;background:#e3f1eb;padding:26px;border:0;border-radius:18px;position:relative;overflow:hidden;isolation:isolate}
+#events article:before{content:"";position:absolute;right:-60px;top:-70px;width:180px;height:180px;border:24px double #15665b20;border-radius:50%;z-index:-1}
+#events article:nth-child(even){background:#f9e5cf}
+#events article:nth-child(3n){background:#e6e7fa}
+small{letter-spacing:.12em;font-weight:700}#events button{margin-top:8px}#notice{min-height:1.5em;color:#874511}
+#mine{margin-bottom:24px}details{background:#edf0ec;padding:20px;border-radius:12px}summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{border-top:1px solid #cad6d3;margin-top:32px;padding:22px 0}
+</style>
+<header><strong>OpenLab · Campus workshops</strong><a href="https://github.com/Onkar3009/workshop-catalogue">Java source ↗</a></header>
+<h1>Choose a workshop</h1>
+<p>Interactive portfolio demo · Reservations stay in this browser. The full Java service runs with Docker Compose.</p>
+<form id="filter"><input type="search" id="query" placeholder="Search workshops or clubs" aria-label="Search"><button>Search</button></form>
+<p id="notice" role="status"></p><section id="events"></section>
+<h2>My reservations</h2><section id="mine"></section>
+<details><summary>How does the Java backend handle the last seat?</summary><p>PostgreSQL deducts a seat only when capacity remains. The same transaction saves the booking and a notification event. A test released 50 JDBC clients at once and verified one winner. The notification receiver uses the booking ID to recognize retries.</p><a href="https://github.com/Onkar3009/workshop-catalogue/actions/runs/50984710055">Inspect the verified run</a></details>
+<footer><a href="https://github.com/Onkar3009/workshop-catalogue/blob/main/MANUAL.md">Read the implementation guide</a><button id="reset">Reset demo</button></footer>
+<script>
+const events=[["ART","Screen printing","1 March · 3:30 pm",12],["ROBO","Build a rover","1 March · 3:30 pm",20],["CODE","Java concurrency","2 March · 10:00 am",1]];
+const el=id=>document.getElementById(id);
+const saved=new Set(JSON.parse(localStorage.getItem("openlab-v1")||"[]"));
+function update(message){
+  localStorage.setItem("openlab-v1",JSON.stringify([...saved]));
+  el("notice").textContent=message;
+  render();
+}
+function render(){
+  el("events").replaceChildren();
+  el("mine").textContent=saved.size?"":"Reserve a workshop to see it here.";
+  events.forEach(([club,title,time,seats],i)=>{
+    const selected=saved.has(i);
+    const card=document.createElement("article");
+    card.innerHTML='<small>'+club+' / LAB-01</small><h3>'+title+'</h3><span>'+time+' IST</span><strong>'+(seats-Number(selected))+' of '+seats+' seats left</strong><button>'+(selected?'Reserved':'Reserve')+'</button>';
+    const button=card.querySelector("button");
+    button.disabled=selected;
+    button.onclick=()=>{saved.add(i);update("Reserved · "+title)};
+    if((club+" "+title).toLowerCase().includes(el("query").value.trim().toLowerCase()))el("events").append(card);
+    if(selected){
+      const row=document.createElement("article");
+      row.textContent=title+" · "+time+" IST";
+      const cancel=document.createElement("button");
+      cancel.textContent="Cancel";
+      cancel.onclick=()=>{saved.delete(i);update("Cancelled · "+title)};
+      row.append(cancel);
+      el("mine").append(row);
+    }
+  });
+  if(!el("events").childElementCount)el("events").textContent="No matching workshops. Clear your search to see all clubs.";
+}
+el("query").oninput=render;
+el("filter").onsubmit=e=>{e.preventDefault();render()};
+el("reset").onclick=()=>{saved.clear();el("query").value="";update("Demo reset")};
+render();
+</script></html>

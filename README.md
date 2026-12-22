@@ -1,5 +1,9 @@
 # Campus workshops
 
+[Interactive browser demo](https://onkar3009.github.io/workshop-catalogue/) · [File-by-file manual](MANUAL.md) · [Verified benchmark](https://github.com/Onkar3009/workshop-catalogue/actions/runs/50984710055)
+
+The public page uses browser storage. Run Compose below to use Spring and PostgreSQL.
+
 A local Java 21 teaching application for a college fest. Follow one workshop from a club submission to a student receipt. The six exercises share a repository and one deployable Java process. PostgreSQL, Redis and RabbitMQ run in separate containers.
 
 ## Run on Windows
@@ -65,10 +69,18 @@ Trace a booking ID through outbox, RabbitMQ confirmations, deliveries and receip
 
 ## Scope
 
-This is a local demo. The ledger uses Spring JDBC and Flyway. Sessions are in memory. The private receiver keeps its own SQLite volume. A single scheduler owns delivery work. No external email, independent receiver, distributed rate limiter, or production deployment is assumed. A successful test measures only its specified workload. The load test exercises the ledger directly. CI runs smoke.py against a fresh Compose database. Use a fresh test stack for that script because it assumes empty data. It intentionally drops a reply and restarts the application. Running it ends active sessions.
+This is a local demo. The ledger uses Spring JDBC and Flyway. Sessions are in memory. The private receiver keeps its own SQLite volume. A single scheduler owns delivery work. No external email, distributed rate limiter, or production deployment is assumed. A successful test measures only its specified workload. The load test exercises the ledger directly. CI runs smoke.py against a fresh Compose database. Use a fresh test stack for that script because it assumes empty data. It intentionally drops a reply and restarts the application. Running it ends active sessions.
 
 ## Explore the API and reproduce the experiments
 
 Open http://localhost:8080/swagger-ui/index.html for OpenAPI. The organizer uploads the exported fixture, students browse and reserve, and the worker contacts the private receiver over the Compose network. For a guided explanation read STUDY.md.
 
 Run python benchmark.py warm on a seeded stack. Set $env:BYPASS_CACHE='true', run docker compose up -d --no-deps --force-recreate app, wait for health, then run python benchmark.py direct. Restore the flag to false and recreate app. Run this on disposable data. Each mode warms up 20 times and captures 200 sequential reads. See GitHub Actions artifacts for raw timings.
+
+## Independent exercises
+
+2. [seat-inventory-ledger](https://github.com/Onkar3009/seat-inventory-ledger)
+3. [workshop-discovery-api](https://github.com/Onkar3009/workshop-discovery-api)
+4. [student-reservation-portal](https://github.com/Onkar3009/student-reservation-portal)
+5. [registration-load-lab](https://github.com/Onkar3009/registration-load-lab)
+6. [booking-confirmation-delivery](https://github.com/Onkar3009/booking-confirmation-delivery)
