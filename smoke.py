@@ -55,6 +55,7 @@ for _ in range(60):
     try:
         admin = client("organizer")
         student = client("student")
+        peer = client("peer")
         break
     except OSError:
         time.sleep(1)
