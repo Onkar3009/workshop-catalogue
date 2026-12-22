@@ -41,7 +41,7 @@ public class Portal {
         return http.authorizeHttpRequests(a -> a.requestMatchers("/","/index.html","/api/v1/workshops/**","/actuator/health").permitAll()
                 .requestMatchers("/ops/**","/api/v1/catalogue-imports").hasRole("ADMIN")
                 .anyRequest().authenticated()).formLogin(form -> form.defaultSuccessUrl("/",true))
-                .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex)->res.sendError(401))).build();
+                .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor((req,res,ex)->res.setStatus(401),req->!req.getRequestURI().equals("/login"))).build();
     }
 
     @GetMapping("/session")
