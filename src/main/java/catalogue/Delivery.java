@@ -9,10 +9,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.*;
 import org.springframework.stereotype.Component;
 import java.util.concurrent.TimeUnit;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+import java.io.IOException;
 
 @Component
 @EnableScheduling
 class Delivery {
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     final JdbcTemplate db;
     final RabbitTemplate broker;
     Delivery(JdbcTemplate db,RabbitTemplate broker) { this.db=db; this.broker=broker; }
@@ -36,13 +41,17 @@ class Delivery {
     }
 
     @Scheduled(fixedDelay=1000)
-    public void deliver() {
+    public void deliver() throws InterruptedException {
         for (long id:db.queryForList("select id from deliveries where status='pending' and due<=now() limit 20",Long.class)) {
             db.update("update deliveries set attempts=attempts+1 where id=?",id);
             try {
+                var request = HttpRequest.newBuilder(URI.create("http://receiver:9000/confirm/" + id))
+                        .timeout(Duration.ofSeconds(3)).POST(HttpRequest.BodyPublishers.noBody()).build();
+                var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+                if (response.statusCode() != 204) throw new IOException("Receiver refused delivery");
                 db.update("insert into receipts(id) values(?) on conflict do nothing",id);
                 db.update("update deliveries set status='delivered' where id=?",id);
-            } catch (org.springframework.dao.DataAccessException e) {
+            } catch (IOException | org.springframework.dao.DataAccessException e) {
                 db.update("update deliveries set status=case when attempts%4=0 then 'dead' else 'pending' end,due=now()+interval '2 seconds'*(1+attempts%4) where id=?",id);
             }
         }

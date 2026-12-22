@@ -15,11 +15,18 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: campus
       RABBITMQ_DEFAULT_PASS: ${DEMO_PASSWORD}
+  receiver:
+    image: python:3.12-alpine
+    command: ["python", "/receiver.py"]
+    volumes:
+      - ./receiver.py:/receiver.py:ro
+      - receipts:/data
   app:
     build: .
     ports: ["127.0.0.1:8080:8080"]
     environment:
       DEMO_PASSWORD: ${DEMO_PASSWORD}
+      BYPASS_CACHE: ${BYPASS_CACHE:-false}
       SPRING_DATASOURCE_URL: jdbc:postgresql://db/postgres
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${DEMO_PASSWORD}
@@ -36,3 +43,4 @@ services:
         condition: service_started
 volumes:
   data: {}
+  receipts: {}
