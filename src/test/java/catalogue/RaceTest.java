@@ -12,6 +12,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RaceTest {
     @Test @EnabledIfEnvironmentVariable(named="TEST_DB", matches=".+")
+    void failedSecondWriteRestoresInventory() {
+        var source=new DriverManagerDataSource(System.getenv("TEST_DB"),"postgres",System.getenv("DEMO_PASSWORD"));
+        Flyway.configure().dataSource(source).load().migrate();
+        var db=new JdbcTemplate(source);
+        var tx=new TransactionTemplate(new DataSourceTransactionManager(source));
+        var ledger=new Ledger(db);
+        long id=db.queryForObject("insert into workshops(club,code,title,starts_at,capacity,remaining) values('TEST',?,'Rollback',now(),2,2) returning id",Long.class,UUID.randomUUID().toString());
+        String user=UUID.randomUUID().toString();
+        tx.execute(s->ledger.book(user,id,"first"));
+        assertThrows(org.springframework.dao.DuplicateKeyException.class,
+                ()->tx.execute(s->ledger.book(user,id,"different")));
+        assertEquals(1,db.queryForObject("select remaining from workshops where id=?",Integer.class,id));
+    }
+
+    @Test @EnabledIfEnvironmentVariable(named="TEST_DB", matches=".+")
     void oneWinner() throws Exception {
         var source=new DriverManagerDataSource(System.getenv("TEST_DB"),"postgres",System.getenv("DEMO_PASSWORD"));
         Flyway.configure().dataSource(source).load().migrate();
@@ -40,3 +55,4 @@ class RaceTest {
         }
     }
 }
+

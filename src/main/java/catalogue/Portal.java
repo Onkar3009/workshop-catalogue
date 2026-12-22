@@ -38,7 +38,7 @@ public class Portal {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(a -> a.requestMatchers("/","/index.html","/api/v1/workshops/**","/actuator/health").permitAll()
+        return http.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET,"/","/index.html","/api/v1/workshops/**","/actuator/health").permitAll()
                 .requestMatchers("/ops/**","/api/v1/catalogue-imports").hasRole("ADMIN")
                 .anyRequest().authenticated()).formLogin(form -> form.defaultSuccessUrl("/",true))
                 .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor((req,res,ex)->res.setStatus(401),req->!req.getRequestURI().equals("/login"))).build();
@@ -107,3 +107,4 @@ public class Portal {
     @ExceptionHandler(IllegalArgumentException.class) @ResponseStatus(HttpStatus.BAD_REQUEST)
     Object invalid() { return Map.of("code","INVALID_INPUT"); }
 }
+
