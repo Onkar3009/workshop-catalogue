@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+  rabbit:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: campus
+      RABBITMQ_DEFAULT_PASS: ${DEMO_PASSWORD}
+  app:
+    build: .
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db/postgres
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DEMO_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_RABBITMQ_HOST: rabbit
+      SPRING_RABBITMQ_USERNAME: campus
+      SPRING_RABBITMQ_PASSWORD: ${DEMO_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbit:
+        condition: service_started
+      redis:
+        condition: service_started
+volumes:
+  data: {}
