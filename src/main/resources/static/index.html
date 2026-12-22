@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workshop desk</title>
+<style>
+body{font:17px/1.55 system-ui;background:#f7f6ef;color:#123e36;max-width:960px;margin:5vh auto;padding:16px}
+header,article,form{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+article{border-top:1px solid #becfc5;padding:20px 0}h1{font:normal clamp(36px,7vw,72px) Georgia;margin:18px 0}
+button,a,input{padding:10px 14px;border-radius:6px;border:1px solid #185746;font:inherit;color:inherit}
+button,a{background:#185746;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#notice{color:#99451c}details{padding:16px;background:#e6eee6}h2{font:normal 30px Georgia}
+</style>
+<header><strong>Campus / Workshop desk</strong><a href="/login" id="login">Sign in</a></header>
+<h1>Find your workshop</h1>
+<form id="filter"><input id="club" placeholder="Club code, e.g. ART" aria-label="Club code"><button>Search</button></form>
+<p role="status" id="notice"></p><section id="events"></section>
+<h2>My reservations</h2><section id="mine">Sign in to reserve a seat.</section>
+<details id="admin" hidden><summary>Organizer desk</summary>
+<p>Upload a catalogue-v1.json export.</p><input type="file" id="file"><button id="upload">Import</button>
+<button id="history">Delivery history</button><pre id="log"></pre></details>
+<script>
+const el=id=>document.getElementById(id);
+let session;
+const keys=new Map();
+async function api(path,method="GET",body,headers={}) {
+  const response=await fetch(path,{method,body,headers:{"Content-Type":"application/json","X-CSRF-TOKEN":session?.csrf||"",...headers}});
+  if(!response.ok) throw Error(response.status+" · "+((await response.json().catch(()=>null))?.code||"Please sign in or refresh."));
+  if(response.status!==204) return response.json();
+}
+function row(parent,label,action,handler){
+  const item=document.createElement("article");
+  item.textContent=label;
+  if(action){
+    const button=document.createElement("button");
+    button.textContent=action;
+    button.onclick=async()=>{
+      button.disabled=true;
+      try {await handler(); await refresh()} catch(error){el("notice").textContent=error.message}
+      finally {button.disabled=false}
+    };
+    item.append(button);
+  }
+  el(parent).append(item);
+}
+async function refresh(){
+  const data=await api("/api/v1/workshops?size=100&clubCode="+encodeURIComponent(el("club").value.trim().toUpperCase()));
+  el("events").textContent=data.items.length?"":"No matching workshops.";
+  for(const w of data.items){
+    row("events",w.club+" / "+w.title+" · "+new Date(w.starts_at).toLocaleString()+" · "+w.remaining+" seats",session&&w.remaining?"Reserve":null,async()=>{
+      if(!keys.has(w.id)) keys.set(w.id,crypto.randomUUID());
+      const result=await api("/api/v1/workshops/"+w.id+"/bookings","POST",null,{"Idempotency-Key":keys.get(w.id)});
+      keys.delete(w.id);
+      el("notice").textContent="Reserved #"+result.id;
+    });
+  }
+  if(session){
+    el("mine").textContent="";
+    for(const b of await api("/api/v1/me/bookings"))
+      row("mine","#"+b.id+" · Workshop "+b.workshop+(b.active?" · Active":" · Cancelled"),b.active?"Cancel":null,()=>api("/api/v1/bookings/"+b.id,"DELETE"));
+  }
+}
+el("filter").onsubmit=e=>{e.preventDefault();refresh()};
+el("upload").onclick=async()=>{
+  const file=el("file").files[0];
+  if(!file) throw Error("Choose a file first");
+  const result=await api("/api/v1/catalogue-imports","POST",await file.text());
+  el("notice").textContent=result.added+" workshops added";
+  await refresh();
+};
+el("history").onclick=async()=>el("log").textContent=JSON.stringify(await api("/ops/deliveries"),null,2);
+window.onunhandledrejection=e=>el("notice").textContent=e.reason.message;
+async function start(){
+  session=await api("/session").catch(()=>null);
+  if(session){
+    el("login").textContent=session.user+" · Sign out";
+    el("login").href="/logout";
+    el("admin").hidden=session.user!=="organizer";
+  }
+  await refresh();
+}
+start();
+</script></html>
