@@ -38,7 +38,7 @@ public class Portal {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET,"/","/index.html","/api/v1/workshops/**","/actuator/health").permitAll()
+        return http.authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET,"/","/index.html","/api/v1/workshops/**","/actuator/health","/v3/api-docs/**","/swagger-ui/**","/swagger-ui.html").permitAll()
                 .requestMatchers("/ops/**","/api/v1/catalogue-imports").hasRole("ADMIN")
                 .anyRequest().authenticated()).formLogin(form -> form.defaultSuccessUrl("/",true))
                 .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor((req,res,ex)->res.setStatus(401),req->!req.getRequestURI().equals("/login"))).build();
@@ -62,6 +62,12 @@ public class Portal {
     @GetMapping("/api/v1/workshops/{id}")
     ResponseEntity<?> detail(@PathVariable long id) {
         String key="workshop:title:"+id;
+        if ("true".equals(System.getenv("BYPASS_CACHE"))) {
+            var titles=db.queryForList("select title from workshops where id=?",String.class,id);
+            if(titles.isEmpty()) return ResponseEntity.status(404).body(Map.of("code","WORKSHOP_NOT_FOUND"));
+            return ResponseEntity.ok(Map.of("title",titles.getFirst(),"remaining",db.queryForObject(
+                "select remaining from workshops where id=?",Integer.class,id)));
+        }
         String title=null;
         try { title=redis.opsForValue().get(key); } catch (org.springframework.dao.DataAccessException ignored) {}
         if (title==null) {
@@ -107,4 +113,3 @@ public class Portal {
     @ExceptionHandler(IllegalArgumentException.class) @ResponseStatus(HttpStatus.BAD_REQUEST)
     Object invalid() { return Map.of("code","INVALID_INPUT"); }
 }
-

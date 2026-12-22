@@ -4,7 +4,7 @@ A local Java 21 teaching application for a college fest. Follow one workshop fro
 
 ## Run on Windows
 
-Use Docker Desktop with Linux containers. In PowerShell run each line in order. The first build downloads images and Maven dependencies. Keep this terminal open to reuse the same demo password.
+Use Docker Desktop with Linux containers. In PowerShell run each line in order. The first build downloads images and Maven dependencies. Save your generated password privately for subsequent starts. Replace the generation line with the previously saved value when reusing a volume.
 
 ```powershell
 Set-Location 'D:\PROJECTS\PROJECT RELATED TO BACKEND JAVA\workshop-catalogue'
@@ -61,8 +61,14 @@ RaceTest starts 50 JDBC clients behind a barrier on a dedicated TEST_DB with the
 
 ### 6. Confirmation delivery
 
-Trace a booking ID through outbox, RabbitMQ confirmations, deliveries and receipts. Publishing waits for broker confirmation. The listener stores a delivery before returning. Duplicate IDs are harmless because the table has a primary key. Delivery writes a local receipt. If the process dies after that insert, a retry sees the same ID. Inspect /ops/deliveries as organizer. POST /ops/replay/{id} with the CSRF token requeues a dead job.
+Trace a booking ID through outbox, RabbitMQ confirmations, deliveries and receipts. Publishing waits for broker confirmation. The listener stores a delivery before returning. Duplicate IDs are harmless because the table has a primary key. Delivery sends an HTTP request to receiver.py in its own container. The receiver commits a unique SQLite row before responding. The Java sender records an acknowledgement in PostgreSQL. If the process dies after that insert, a retry sees the same ID. Inspect /ops/deliveries as organizer. POST /ops/replay/{id} with the CSRF token requeues a dead job.
 
 ## Scope
 
-This is a local demo. The ledger uses Spring JDBC and Flyway. Sessions are in memory. The delivery receiver is a table in the same database. A single scheduler owns delivery work. No external email, independent receiver, distributed rate limiter, or production deployment is assumed. A successful test measures only its specified workload. The load test exercises the ledger directly. CI runs smoke.py against a fresh Compose database. Use a fresh test stack for that script because it assumes empty data.
+This is a local demo. The ledger uses Spring JDBC and Flyway. Sessions are in memory. The private receiver keeps its own SQLite volume. A single scheduler owns delivery work. No external email, independent receiver, distributed rate limiter, or production deployment is assumed. A successful test measures only its specified workload. The load test exercises the ledger directly. CI runs smoke.py against a fresh Compose database. Use a fresh test stack for that script because it assumes empty data. It intentionally drops a reply and restarts the application. Running it ends active sessions.
+
+## Explore the API and reproduce the experiments
+
+Open http://localhost:8080/swagger-ui/index.html for OpenAPI. The organizer uploads the exported fixture, students browse and reserve, and the worker contacts the private receiver over the Compose network. For a guided explanation read STUDY.md.
+
+Run python benchmark.py warm on a seeded stack. Set $env:BYPASS_CACHE='true', run docker compose up -d --no-deps --force-recreate app, wait for health, then run python benchmark.py direct. Restore the flag to false and recreate app. Run this on disposable data. Each mode warms up 20 times and captures 200 sequential reads. See GitHub Actions artifacts for raw timings.

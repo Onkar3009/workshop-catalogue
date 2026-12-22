@@ -26,6 +26,11 @@ items = student("/api/v1/workshops")[1]["items"]
 assert len(items) == 2
 path = "/api/v1/workshops/"+str(items[0]["id"])
 initial = student(path)[1]["remaining"]
+import subprocess
+def compose(*args):
+    subprocess.run(["docker","compose",*args], check=True)
+
+compose("exec","-T","receiver","touch","/tmp/lose-reply")
 status, booking = student(path+"/bookings","POST")
 assert status == 201
 assert student(path+"/bookings","POST")[1]["id"] == booking["id"]
@@ -37,9 +42,22 @@ try:
 except http.HTTPError as e:
     assert e.code == 404
 for _ in range(30):
+    if admin("/ops/deliveries")[1][0].get("attempts"): break
+    time.sleep(1)
+compose("restart","app")
+for _ in range(60):
+    try:
+        admin = client("organizer")
+        student = client("student")
+        break
+    except OSError:
+        time.sleep(1)
+for _ in range(30):
     if admin("/ops/deliveries")[1][0].get("received"): break
     time.sleep(1)
 else: raise AssertionError("no receipt")
+assert admin("/ops/deliveries")[1][0]["attempts"] >= 2
+compose("exec","-T","receiver","python","-c","import sqlite3; assert sqlite3.connect('/data/inbox.db').execute('select count(*) from inbox').fetchone()[0]==1")
 for _ in range(2): assert student(cancel,"DELETE")[0] == 204
 assert student(path)[1]["remaining"] == initial
 print("Import, sessions, retry, access, receipt and cancellation passed")
